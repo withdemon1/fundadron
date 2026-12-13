@@ -7,3 +7,7 @@ wrangler.jsonc
 README.md
 LEEME.txt
 CLAUDE.md
+*.bak*
+worker.js
+node_modules
+.dev.vars

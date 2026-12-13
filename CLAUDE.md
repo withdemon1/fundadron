@@ -19,9 +19,10 @@ La web es **estatica** (HTML/CSS/JS, sin framework ni paso de build).
 - Repo: **https://github.com/withdemon1/fundadron**
 - Rama principal: **main**
 - Ruta local en el servidor: **/root/fundadron** (contenedor LXC 105 de Proxmox).
-- IMPORTANTE: ahora mismo hay **1 commit local SIN subir**:
-  4e91583 "Cambiar correo de contacto a hola@fundadron.com".
-  Falta hacer `git push` (y volver a desplegar).
+- Autenticacion: hay un PAT de GitHub guardado en el credential.helper de git
+  (store), asi que `git push`/`fetch` funcionan sin pedir credenciales.
+- Estado: el commit del correo (99f9fe4 "Cambiar correo de contacto a
+  hola@fundadron.com") ya esta en main de GitHub y desplegado en Cloudflare.
 
 ## Hosting / despliegue (Cloudflare)
 - Se sirve como **Cloudflare Worker de assets estaticos** (config en wrangler.jsonc):
@@ -37,6 +38,18 @@ La web es **estatica** (HTML/CSS/JS, sin framework ni paso de build).
   repo de GitHub, basta `git push` a main; si no, se despliega con
   `npx wrangler deploy`. (LEEME.txt menciona Hostinger, pero es del montaje
   antiguo; ahora el hosting es Cloudflare.)
+
+## Pedidos (13-dic-2026, tras el primer pedido real)
+- worker.js (main en wrangler.jsonc): sirve los assets y atiende POST /api/pedido.
+  main.js avisa en cada paso (iniciado al crear el pedido PayPal, aprobado, cobrado,
+  error) con orden PayPal, total, articulos, correo y punto; el Worker lo reenvia por
+  Telegram. Secretos del Worker: TG_TOKEN y TG_CHAT (PENDIENTE de que Nico decida que
+  bot usar; sin ellos responde 503 y la compra sigue funcionando).
+- El carrito obliga a poner punto de recogida y correo antes de pagar (onClick de PayPal).
+  El correo va tambien en custom_id del pedido PayPal; el punto, en la descripcion.
+- Desplegar: wrangler@3 deploy (las rutas dan "No access" con el token, pero el script
+  se sube igual y los dominios ya estan enlazados). Copias en /root/fundadron-bak/.
+- Mondial Relay sigue con el codigo de PRUEBAS BDTEST13 (sale aviso de demo).
 
 ## Estructura de archivos
 - index.html  - pagina principal con el catalogo de productos.
@@ -64,6 +77,6 @@ La web es **estatica** (HTML/CSS/JS, sin framework ni paso de build).
   metaetiquetas/canonical.
 
 ## Pendientes conocidos
-- [ ] git push del commit del correo + desplegar en Cloudflare.
+- [x] git push del commit del correo + desplegar en Cloudflare. (hecho)
 - [ ] Completar datos fiscales reales en legal.html.
 - [ ] (Opcional) Alta en Google Search Console y Google Merchant Center.

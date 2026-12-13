@@ -2,10 +2,15 @@
   // Configuración para desplegar FundaDron como web estática en Cloudflare.
   "name": "fundadron",
   "compatibility_date": "2026-06-01",
+  // 13-dic-2026: Worker propio para /api/pedido (avisos de pedido por Telegram).
+  // Secretos: TG_TOKEN y TG_CHAT (wrangler secret put).
+  "main": "worker.js",
   // Sirve todos los archivos de la raíz del repo como sitio estático.
   "assets": {
-    "directory": "./"
+    "directory": "./",
+    "binding": "ASSETS"
   },
+  "observability": { "enabled": true },
   // Dominio propio: Cloudflare crea el DNS + HTTPS automáticamente al desplegar.
   "routes": [
     { "pattern": "fundadron.com", "custom_domain": true },

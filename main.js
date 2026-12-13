@@ -428,6 +428,53 @@
     if (paypalLoaded) mountPayPalButtons();
   }
 
+  /* 13-dic-2026: antes no se pedía correo ni se obligaba a elegir punto, y el
+     pedido solo quedaba en PayPal (sin aviso a nadie). Ahora: correo + punto
+     obligatorios antes de pagar, y cada paso se avisa a /api/pedido (Worker →
+     Telegram del dueño). El aviso «iniciado» sale al crear el pedido, así que
+     queda rastro aunque el móvil salte a la app de PayPal y no vuelva. */
+  function buyerEmail() {
+    var inp = $("[data-buyer-email]");
+    return inp ? inp.value.trim() : "";
+  }
+  function checkoutProblem() {
+    if (pickupPointText().length < 6) return "Elige tu punto de recogida (botón del mapa o escríbelo) antes de pagar.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(buyerEmail())) return "Escribe tu correo para poder confirmarte el pedido.";
+    return "";
+  }
+  function showCheckoutNeed(msg) {
+    var el = $("[data-checkout-need]");
+    if (!el) return;
+    el.hidden = !msg;
+    el.textContent = msg || "";
+  }
+  function pedidoBase(orderID) {
+    var subtotal = cartSubtotal();
+    return {
+      orden: orderID,
+      total: (subtotal + cartShipping(subtotal)).toFixed(2),
+      email: buyerEmail(),
+      punto: pickupPointText(),
+      articulos: cart.map(function (item) {
+        var p = findProduct(item.id);
+        return { cant: item.qty, nombre: p ? p.name : item.id };
+      })
+    };
+  }
+  function avisarPedido(fase, datos) {
+    datos = datos || {};
+    datos.fase = fase;
+    try {
+      return fetch("/api/pedido", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(datos),
+        keepalive: true
+      }).catch(function () {});
+    } catch (e) { return Promise.resolve(); }
+  }
+  var ultimoPedido = null;
+
   function mountPayPalButtons() {
     var zone = $("#paypal-button-container");
     if (!zone || !window.paypal) return;
@@ -435,6 +482,16 @@
     try {
       window.paypal.Buttons({
         style: { layout: "vertical", color: "blue", shape: "pill", label: "paypal" },
+        onClick: function (data, actions) {
+          var msg = checkoutProblem();
+          showCheckoutNeed(msg);
+          if (msg) {
+            var foco = pickupPointText().length < 6 ? $("[data-pickup-point]") : $("[data-buyer-email]");
+            if (foco) foco.focus();
+            return actions.reject();
+          }
+          return actions.resolve();
+        },
         createOrder: function (data, actions) {
           var subtotal = cartSubtotal();
           var shipping = cartShipping(subtotal);
@@ -445,6 +502,7 @@
           return actions.order.create({
             purchase_units: [{
               description: desc.slice(0, 127),
+              custom_id: buyerEmail().slice(0, 127),
               amount: {
                 currency_code: CURRENCY,
                 value: total.toFixed(2),
@@ -461,17 +519,42 @@
                   unit_amount: { currency_code: CURRENCY, value: (p ? p.price : 0).toFixed(2) }
                 };
               })
-            }]
+            }],
+            application_context: { shipping_preference: "NO_SHIPPING", brand_name: "FundaDron" }
+          }).then(function (orderID) {
+            ultimoPedido = pedidoBase(orderID);
+            try { localStorage.setItem("fundadron-ultimo-pedido", JSON.stringify(ultimoPedido)); } catch (e) {}
+            avisarPedido("iniciado", ultimoPedido);
+            return orderID;
           });
         },
         onApprove: function (data, actions) {
-          return actions.order.capture().then(function () {
+          var base = ultimoPedido && ultimoPedido.orden === data.orderID ? ultimoPedido : pedidoBase(data.orderID);
+          avisarPedido("aprobado", JSON.parse(JSON.stringify(base)));
+          return actions.order.capture().then(function (det) {
+            var cap = {};
+            try { cap = det.purchase_units[0].payments.captures[0] || {}; } catch (e) {}
+            var payer = (det && det.payer) || {};
+            var nombre = payer.name ? ((payer.name.given_name || "") + " " + (payer.name.surname || "")).trim() : "";
+            var datos = JSON.parse(JSON.stringify(base));
+            datos.estado = (cap.status || det.status || "") + "";
+            datos.cobro = cap.id || "";
+            datos.pagador = (nombre + " " + (payer.email_address || "")).trim();
+            avisarPedido("cobrado", datos);
+            try { localStorage.removeItem("fundadron-ultimo-pedido"); } catch (e) {}
             cart = [];
             saveCart();
             renderCart();
             closeCart();
+            var ref = $("[data-order-ref]");
+            if (ref) { ref.hidden = false; ref.textContent = "Nº de pedido: " + data.orderID; }
             var dlg = $("[data-order-ok]");
             if (dlg && dlg.showModal) dlg.showModal();
+          }).catch(function (err) {
+            var datos = JSON.parse(JSON.stringify(base));
+            datos.error = (err && err.message ? err.message : String(err)).slice(0, 280);
+            avisarPedido("error", datos);
+            alert("PayPal no ha confirmado el cobro. No vuelvas a pagar: escríbenos a " + (CFG.email || "hola@fundadron.com") + " indicando el pedido " + data.orderID + " y lo revisamos.");
           });
         },
         onError: function (err) {
@@ -520,6 +603,7 @@
         Target: "#mr-target",
         Brand: CFG.mondialRelayBrand || "BDTEST13",
         Country: "ES",
+        WidgetLanguage: "ES",
         PostCode: "28001",
         ColLivMod: "24R",
         NbResults: "7",
@@ -564,6 +648,12 @@
   }
 
   function initPickupMap() {
+    document.addEventListener("input", function (e) {
+      if (e.target && (e.target.matches("[data-buyer-email]") || e.target.matches("[data-pickup-point]"))) {
+        var el = $("[data-checkout-need]");
+        if (el && !el.hidden) showCheckoutNeed(checkoutProblem());
+      }
+    });
     document.addEventListener("click", function (e) {
       if (e.target.closest("[data-pickup-map]")) { openPickupMap(); return; }
       var close = e.target.closest("[data-mapview-close]");
