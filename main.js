@@ -437,9 +437,22 @@
     var inp = $("[data-buyer-email]");
     return inp ? inp.value.trim() : "";
   }
+  /* 13-dic-2026 (Nico): teléfono obligatorio. Se aceptan espacios, guiones, puntos
+     y paréntesis; queda en dígitos con + opcional. España: 9 cifras empezando por 6-9. */
+  function buyerPhone() {
+    var inp = $("[data-buyer-phone]");
+    var t = inp ? inp.value.trim().replace(/[\s.\-()]/g, "") : "";
+    return t.indexOf("00") === 0 ? "+" + t.slice(2) : t;
+  }
+  function phoneOk(t) {
+    if (/^[6-9]\d{8}$/.test(t)) return true;
+    if (/^\+34[6-9]\d{8}$/.test(t)) return true;
+    return /^\+(?!34)[1-9]\d{7,14}$/.test(t);
+  }
   function checkoutProblem() {
     if (pickupPointText().length < 6) return "Elige tu punto de recogida (botón del mapa o escríbelo) antes de pagar.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(buyerEmail())) return "Escribe tu correo para poder confirmarte el pedido.";
+    if (!phoneOk(buyerPhone())) return "Escribe un teléfono válido (9 cifras, o con prefijo +XX si no es de España).";
     return "";
   }
   function showCheckoutNeed(msg) {
@@ -454,6 +467,7 @@
       orden: orderID,
       total: (subtotal + cartShipping(subtotal)).toFixed(2),
       email: buyerEmail(),
+      telefono: buyerPhone(),
       punto: pickupPointText(),
       articulos: cart.map(function (item) {
         var p = findProduct(item.id);
@@ -486,7 +500,8 @@
           var msg = checkoutProblem();
           showCheckoutNeed(msg);
           if (msg) {
-            var foco = pickupPointText().length < 6 ? $("[data-pickup-point]") : $("[data-buyer-email]");
+            var foco = pickupPointText().length < 6 ? $("[data-pickup-point]")
+              : !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(buyerEmail()) ? $("[data-buyer-email]") : $("[data-buyer-phone]");
             if (foco) foco.focus();
             return actions.reject();
           }
@@ -649,7 +664,7 @@
 
   function initPickupMap() {
     document.addEventListener("input", function (e) {
-      if (e.target && (e.target.matches("[data-buyer-email]") || e.target.matches("[data-pickup-point]"))) {
+      if (e.target && (e.target.matches("[data-buyer-email]") || e.target.matches("[data-buyer-phone]") || e.target.matches("[data-pickup-point]"))) {
         var el = $("[data-checkout-need]");
         if (el && !el.hidden) showCheckoutNeed(checkoutProblem());
       }

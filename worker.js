@@ -154,6 +154,8 @@ async function pedido(request, env) {
   const articulos = await articulosValidos(request, env, d.articulos);
   const email = limpia(d.email, 120);
   const punto = limpia(d.punto, 160);
+  // 13-dic (Nico): teléfono obligatorio en la web; aquí solo se deja en dígitos y +.
+  const telefono = limpia(d.telefono, 24).replace(/[^\d+]/g, "").slice(0, 16);
   const total = euros(limpia(d.total, 12));
   const cab = { iniciado: "🛒 FundaDron · pedido INICIADO (sin pagar aún)", cobrado: "✅ FundaDron · pedido PAGADO", error: "⚠️ FundaDron · ERROR al cobrar" }[fase];
   const l = [cab + (total ? " · " + total : "")];
@@ -161,6 +163,7 @@ async function pedido(request, env) {
   else l.push("(artículos no reconocidos en el catálogo)");
   if (punto) l.push("📍 " + punto);
   if (email) l.push("✉️ " + email);
+  l.push("📞 " + (telefono || "(sin teléfono)"));
   if (fase === "cobrado" && d.pagador) l.push("PayPal: " + limpia(d.pagador, 120));
   if (fase === "error" && d.error) l.push("Error: " + limpia(d.error, 200));
   l.push("Pedido " + orden);

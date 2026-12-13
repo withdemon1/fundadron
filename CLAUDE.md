@@ -42,7 +42,8 @@ La web es **estatica** (HTML/CSS/JS, sin framework ni paso de build).
 ## Pedidos (13-dic-2026, tras el primer pedido real)
 - worker.js (main en wrangler.jsonc): sirve los assets y atiende POST /api/pedido.
   main.js avisa en cada paso del pago (iniciado, aprobado, cobrado, error) con orden PayPal,
-  total, articulos, correo y punto. El carrito obliga a poner punto y correo antes de pagar.
+  total, articulos, correo y punto. El carrito obliga a poner punto, correo y TELEFONO (desde 13-dic; 9 cifras España 6-9 o +prefijo) antes de pagar;
+  el telefono sale en el aviso de Telegram y en /var/log/fundadron-avisos.log (aviso entero).
 - AVISOS a Nico (grupo Telegram Casa, bot de casa): el Worker guarda un aviso corto
   (iniciado / pagado / error) en un buzon (Durable Object «Buzon», SQLite). En CT105,
   /opt/fundadron-avisos/recoger.py (cron cada minuto, /etc/cron.d/fundadron-avisos) los recoge
