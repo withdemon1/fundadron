@@ -41,14 +41,23 @@ La web es **estatica** (HTML/CSS/JS, sin framework ni paso de build).
 
 ## Pedidos (13-dic-2026, tras el primer pedido real)
 - worker.js (main en wrangler.jsonc): sirve los assets y atiende POST /api/pedido.
-  main.js avisa en cada paso (iniciado al crear el pedido PayPal, aprobado, cobrado,
-  error) con orden PayPal, total, articulos, correo y punto; el Worker lo reenvia por
-  Telegram. Secretos del Worker: TG_TOKEN y TG_CHAT (PENDIENTE de que Nico decida que
-  bot usar; sin ellos responde 503 y la compra sigue funcionando).
-- El carrito obliga a poner punto de recogida y correo antes de pagar (onClick de PayPal).
-  El correo va tambien en custom_id del pedido PayPal; el punto, en la descripcion.
-- Desplegar: wrangler@3 deploy (las rutas dan "No access" con el token, pero el script
-  se sube igual y los dominios ya estan enlazados). Copias en /root/fundadron-bak/.
+  main.js avisa en cada paso del pago (iniciado, aprobado, cobrado, error) con orden PayPal,
+  total, articulos, correo y punto. El carrito obliga a poner punto y correo antes de pagar.
+- AVISOS a Nico (grupo Telegram Casa, bot de casa): el Worker guarda un aviso corto
+  (iniciado / pagado / error) en un buzon (Durable Object «Buzon», SQLite). En CT105,
+  /opt/fundadron-avisos/recoger.py (cron cada minuto, /etc/cron.d/fundadron-avisos) los recoge
+  con GET /api/avisos (clave AVISOS_CLAVE = /opt/fundadron-avisos/.clave), los manda por HA
+  (o con el bot de casa si HA falla) y los confirma (POST /api/avisos/ok). El token del bot
+  NO esta en Cloudflare. Si casa se cae, los avisos esperan en el buzon. Tope 40 avisos/dia.
+- CORREO de confirmacion al cliente (Resend, cuenta propia de FundaDron, dominio fundadron.com,
+  clave en Vaultwarden «API FUNDADRON » → secreto RESEND_KEY): solo en fase cobrado con estado
+  COMPLETED; desde pedidos@fundadron.com, reply_to y copia oculta a hola@. Topes: 1 por pedido,
+  3 por destinatario y 20 al dia; articulos contrastados con lib/manifest.js.
+  MODO PRUEBA: var CORREO_PRUEBA en wrangler.jsonc → todo va a esa direccion. Quitarla y
+  desplegar = correos reales (solo con el OK de Nico).
+- Limite: los datos llegan del navegador; sin clave de servidor de PayPal no se verifica el cobro.
+- Desplegar: wrangler@3 deploy (las rutas dan "No access" con el token, pero el script se sube
+  igual). Copias en /root/fundadron-bak/ (*.bak-pedidos-*, *.bak-correo-*).
 - Mondial Relay sigue con el codigo de PRUEBAS BDTEST13 (sale aviso de demo).
 
 ## Estructura de archivos
