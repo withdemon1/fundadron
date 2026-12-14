@@ -8,8 +8,8 @@
   "main": "worker.js",
   "durable_objects": { "bindings": [{ "name": "BUZON", "class_name": "Buzon" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Buzon"] }],
-  // Modo prueba de los correos: todo va a esta dirección. QUITAR para mandar a los clientes.
-  "vars": { "CORREO_PRUEBA": "hola@fundadron.com" },
+  // 14-dic-2026: CORREOS REALES (OK de Nico). Para volver al modo prueba, añadir:
+  //   "vars": { "CORREO_PRUEBA": "hola@fundadron.com" },
   // Sirve todos los archivos de la raíz del repo como sitio estático.
   "assets": {
     "directory": "./",

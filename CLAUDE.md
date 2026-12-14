@@ -54,8 +54,8 @@ La web es **estatica** (HTML/CSS/JS, sin framework ni paso de build).
   clave en Vaultwarden «API FUNDADRON » → secreto RESEND_KEY): solo en fase cobrado con estado
   COMPLETED; desde pedidos@fundadron.com, reply_to y copia oculta a hola@. Topes: 1 por pedido,
   3 por destinatario y 20 al dia; articulos contrastados con lib/manifest.js.
-  MODO PRUEBA: var CORREO_PRUEBA en wrangler.jsonc → todo va a esa direccion. Quitarla y
-  desplegar = correos reales (solo con el OK de Nico).
+  CORREOS REALES desde el 14-dic-2026 (OK de Nico). Volver a MODO PRUEBA: poner la var
+  CORREO_PRUEBA ("hola@fundadron.com") en wrangler.jsonc y desplegar → todo va a esa direccion.
 - Limite: los datos llegan del navegador; sin clave de servidor de PayPal no se verifica el cobro.
 - Desplegar: wrangler@3 deploy (las rutas dan "No access" con el token, pero el script se sube
   igual). Copias en /root/fundadron-bak/ (*.bak-pedidos-*, *.bak-correo-*).
